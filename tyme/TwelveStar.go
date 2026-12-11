@@ -20,6 +20,18 @@ func (TwelveStar) FromName(name string) (*TwelveStar, error) {
 	return &TwelveStar{*p}, nil
 }
 
+func fromSixtyCycle(parent SixtyCycle, base SixtyCycle) TwelveStar {
+	return TwelveStar{}.FromIndex(base.GetEarthBranch().GetIndex() + (8-parent.GetEarthBranch().GetIndex()%6)*2)
+}
+
+func (TwelveStar) FromDay(month SixtyCycle, day SixtyCycle) TwelveStar {
+	return fromSixtyCycle(month, day)
+}
+
+func (TwelveStar) FromHour(day SixtyCycle, hour SixtyCycle) TwelveStar {
+	return fromSixtyCycle(day, hour)
+}
+
 func (o TwelveStar) Next(n int) TwelveStar {
 	return o.FromIndex(o.nextIndex(n))
 }

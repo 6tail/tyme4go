@@ -1,8 +1,10 @@
 package tyme
 
 import (
+	"container/list"
 	"math"
 	"strings"
+	"sync"
 )
 
 const Pi2 = 2 * math.Pi
@@ -615,12 +617,69 @@ func calc(isQi bool, jd float64, kb []float64, pc float64, fkb string) float64 {
 	return d
 }
 
+type floatCacheEntry struct {
+	key   float64
+	value float64
+}
+
+type floatLRU struct {
+	mu       sync.Mutex
+	capacity int
+	values   map[float64]*list.Element
+	order    *list.List
+}
+
+func newFloatLRU(capacity int) *floatLRU {
+	return &floatLRU{capacity: capacity, values: make(map[float64]*list.Element), order: list.New()}
+}
+
+func (c *floatLRU) Get(key float64) (float64, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.values[key]
+	if !ok {
+		return 0, false
+	}
+	c.order.MoveToFront(e)
+	return e.Value.(floatCacheEntry).value, true
+}
+
+func (c *floatLRU) Put(key float64, value float64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e, ok := c.values[key]; ok {
+		e.Value = floatCacheEntry{key: key, value: value}
+		c.order.MoveToFront(e)
+		return
+	}
+	c.values[key] = c.order.PushFront(floatCacheEntry{key: key, value: value})
+	if c.order.Len() > c.capacity {
+		if e := c.order.Back(); e != nil {
+			delete(c.values, e.Value.(floatCacheEntry).key)
+			c.order.Remove(e)
+		}
+	}
+}
+
+var qiCache = newFloatLRU(13)
+var shuoCache = newFloatLRU(13)
+
 func CalcShuo(jd float64) float64 {
-	return calc(false, jd, ShuoKb, 14, SB)
+	if v, ok := shuoCache.Get(jd); ok {
+		return v
+	}
+	v := calc(false, jd, ShuoKb, 14, SB)
+	shuoCache.Put(jd, v)
+	return v
 }
 
 func CalcQi(jd float64) float64 {
-	return calc(true, jd, QiKb, 7, QB)
+	if v, ok := qiCache.Get(jd); ok {
+		return v
+	}
+	v := calc(true, jd, QiKb, 7, QB)
+	qiCache.Put(jd, v)
+	return v
 }
 
 func QiAccurate(w float64) float64 {

@@ -87,7 +87,7 @@ func (o SixtyCycleDay) GetDuty() Duty {
 
 // GetTwelveStar 黄道黑道十二神
 func (o SixtyCycleDay) GetTwelveStar() TwelveStar {
-	return TwelveStar{}.FromIndex(o.day.GetEarthBranch().GetIndex() + (8-o.GetMonth().GetEarthBranch().GetIndex()%6)*2)
+	return TwelveStar{}.FromDay(o.GetMonth(), o.day)
 }
 
 // GetNineStar 九星
@@ -97,11 +97,7 @@ func (o SixtyCycleDay) GetNineStar() NineStar {
 
 // GetJupiterDirection 太岁方位
 func (o SixtyCycleDay) GetJupiterDirection() Direction {
-	index := o.day.GetIndex()
-	if index%12 < 6 {
-		return Element{}.FromIndex(index / 12).GetDirection()
-	}
-	return o.month.GetSixtyCycleYear().GetJupiterDirection()
+	return Direction{}.DayJupiter(o.month.GetSixtyCycleYear().GetJupiterDirection(), o.day)
 }
 
 // GetFetusDay 逐日胎神
@@ -111,7 +107,7 @@ func (o SixtyCycleDay) GetFetusDay() FetusDay {
 
 // GetTwentyEightStar 二十八宿
 func (o SixtyCycleDay) GetTwentyEightStar() TwentyEightStar {
-	return TwentyEightStar{}.FromIndex([]int{10, 18, 26, 6, 14, 22, 2}[o.solarDay.GetWeek().GetIndex()]).Next(-7 * o.day.GetEarthBranch().GetIndex())
+	return TwentyEightStar{}.FromDay(o.day, o.solarDay.GetWeek())
 }
 
 func (o SixtyCycleDay) Equals(target SixtyCycleDay) bool {

@@ -40,3 +40,12 @@ func (o AbstractFestival) GetName() string {
 func (o AbstractFestival) String() string {
 	return fmt.Sprintf("%v %v", o.GetDay(), o.GetName())
 }
+
+func buildEvent(names []string, data string, index int) *Event {
+	if index < 0 || index >= len(names) {
+		return nil
+	}
+	start := index * 8
+	e, _ := NewEvent(names[index], "@"+data[start:start+8])
+	return e
+}

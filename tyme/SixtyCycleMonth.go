@@ -92,9 +92,5 @@ func (o SixtyCycleMonth) GetNineStar() NineStar {
 
 // GetJupiterDirection 太岁方位
 func (o SixtyCycleMonth) GetJupiterDirection() Direction {
-	n := []int{7, -1, 1, 3}[o.month.GetEarthBranch().Next(-2).GetIndex()%4]
-	if n == -1 {
-		return o.month.GetHeavenStem().GetDirection()
-	}
-	return Direction{}.FromIndex(n)
+	return Direction{}.MonthJupiter(o.month)
 }

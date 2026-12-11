@@ -1,20 +1,15 @@
 package tyme
 
-import (
-	"fmt"
-	"strconv"
-)
-
 var HijriMonthNames = []string{"穆哈兰姆月", "色法尔月", "赖比尔·敖外鲁月", "赖比尔·阿色尼月", "主马达·敖外鲁月", "主马达·阿色尼月", "赖哲卜月", "舍尔邦月", "赖买丹月", "闪瓦鲁月", "都尔喀尔德月", "都尔黑哲月"}
 
 // HijriMonth 回历月
 type HijriMonth struct {
-	MonthUnit
+	AbstractMonth
 }
 
 func (HijriMonth) Validate(year int, month int) error {
-	if month < 1 || month > 12 {
-		return fmt.Errorf("illegal hijri month: " + strconv.Itoa(month))
+	if err := (AbstractCulture{}).ValidateRange(month, 1, 12, "hijri month"); err != nil {
+		return err
 	}
 	return HijriYear{}.Validate(year)
 }
@@ -25,13 +20,16 @@ func (HijriMonth) FromYm(year int, month int) (*HijriMonth, error) {
 		return nil, err
 	}
 	return &HijriMonth{
-		MonthUnit{
-			YearUnit{
-				year: year,
-			},
-			month,
-		},
+		AbstractMonth: NewAbstractMonth(year, month),
 	}, nil
+}
+
+func (o HijriMonth) GetWeekCount(start int) int {
+	return (o.IndexOf(o.GetFirstDay().GetWeek().GetIndex()-start, 7) + o.GetDayCount() + 6) / 7
+}
+
+func (o HijriMonth) String() string {
+	return o.GetHijriYear().String() + o.GetName()
 }
 
 // GetHijriYear 回历年
@@ -59,10 +57,6 @@ func (o HijriMonth) GetIndexInYear() int {
 
 func (o HijriMonth) GetName() string {
 	return HijriMonthNames[o.GetIndexInYear()]
-}
-
-func (o HijriMonth) String() string {
-	return fmt.Sprintf("%v%v", o.GetHijriYear(), o.GetName())
 }
 
 func (o HijriMonth) Next(n int) HijriMonth {

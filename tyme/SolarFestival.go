@@ -26,11 +26,10 @@ func (SolarFestival) New(index int, event Event, day SolarDay) SolarFestival {
 }
 
 func (SolarFestival) FromIndex(year int, index int) *SolarFestival {
-	if index < 0 || index >= len(SolarFestivalNames) {
+	e := buildEvent(SolarFestivalNames, SolarFestivalData, index)
+	if e == nil {
 		return nil
 	}
-	start := index * 8
-	e, _ := NewEvent(SolarFestivalNames[index], "@"+SolarFestivalData[start:start+8])
 	if year < e.GetStartYear() {
 		return nil
 	}
@@ -47,9 +46,11 @@ func (SolarFestival) FromYmd(year int, month int, day int) *SolarFestival {
 	if err != nil {
 		return nil
 	}
-	for i, name := range SolarFestivalNames {
-		start := i * 8
-		e, _ := NewEvent(name, "@"+SolarFestivalData[start:start+8])
+	for i := range SolarFestivalNames {
+		e := buildEvent(SolarFestivalNames, SolarFestivalData, i)
+		if e == nil {
+			continue
+		}
 		if d.year >= e.GetStartYear() && d.month == e.GetValue(2) && d.day == e.GetValue(3) {
 			f := SolarFestival{}.New(i, *e, *d)
 			return &f

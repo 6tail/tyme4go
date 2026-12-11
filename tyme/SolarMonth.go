@@ -1,22 +1,16 @@
 package tyme
 
-import (
-	"fmt"
-	"math"
-	"strconv"
-)
-
 var SolarMonthNames = []string{"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"}
 var SolarMonthDays = []int{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
 
 // SolarMonth 公历月
 type SolarMonth struct {
-	MonthUnit
+	AbstractMonth
 }
 
 func (SolarMonth) Validate(year int, month int) error {
-	if month < 1 || month > 12 {
-		return fmt.Errorf("illegal solar month: " + strconv.Itoa(month))
+	if err := (AbstractCulture{}).ValidateRange(month, 1, 12, "solar month"); err != nil {
+		return err
 	}
 	return SolarYear{}.Validate(year)
 }
@@ -27,13 +21,16 @@ func (SolarMonth) FromYm(year int, month int) (*SolarMonth, error) {
 		return nil, err
 	}
 	return &SolarMonth{
-		MonthUnit{
-			YearUnit{
-				year: year,
-			},
-			month,
-		},
+		AbstractMonth: NewAbstractMonth(year, month),
 	}, nil
+}
+
+func (o SolarMonth) GetWeekCount(start int) int {
+	return (o.IndexOf(o.GetFirstDay().GetWeek().GetIndex()-start, 7) + o.GetDayCount() + 6) / 7
+}
+
+func (o SolarMonth) String() string {
+	return o.GetSolarYear().String() + o.GetName()
 }
 
 // GetSolarYear 公历年
@@ -44,11 +41,10 @@ func (o SolarMonth) GetSolarYear() SolarYear {
 
 // GetDayCount 天数（1582年10月只有21天)
 func (o SolarMonth) GetDayCount() int {
-	if 1582 == o.GetYear() && 10 == o.month {
+	if 1582 == o.year && 10 == o.month {
 		return 21
 	}
 	d := SolarMonthDays[o.GetIndexInYear()]
-	//公历闰年2月多一天
 	if 2 == o.month && o.GetSolarYear().IsLeap() {
 		d++
 	}
@@ -60,18 +56,8 @@ func (o SolarMonth) GetIndexInYear() int {
 	return o.month - 1
 }
 
-// GetWeekCount 周数
-func (o SolarMonth) GetWeekCount(start int) int {
-	d, _ := SolarDay{}.FromYmd(o.GetYear(), o.month, 1)
-	return int(math.Ceil(float64(o.IndexOf(d.GetWeek().GetIndex()-start, 7)+o.GetDayCount()) / 7))
-}
-
 func (o SolarMonth) GetName() string {
 	return SolarMonthNames[o.GetIndexInYear()]
-}
-
-func (o SolarMonth) String() string {
-	return fmt.Sprintf("%v%v", o.GetSolarYear(), o.GetName())
 }
 
 func (o SolarMonth) Next(n int) SolarMonth {
@@ -93,6 +79,18 @@ func (o SolarMonth) GetWeeks(start int) []SolarWeek {
 
 // GetDays 本月公历日列表
 func (o SolarMonth) GetDays() []SolarDay {
+	if o.year == 1582 && o.month == 10 {
+		var l []SolarDay
+		for i := 1; i <= 4; i++ {
+			d, _ := SolarDay{}.FromYmd(o.year, o.month, i)
+			l = append(l, *d)
+		}
+		for i := 15; i <= 31; i++ {
+			d, _ := SolarDay{}.FromYmd(o.year, o.month, i)
+			l = append(l, *d)
+		}
+		return l
+	}
 	var l []SolarDay
 	size := o.GetDayCount()
 	for i := 1; i <= size; i++ {

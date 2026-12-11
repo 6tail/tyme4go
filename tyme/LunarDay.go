@@ -9,7 +9,7 @@ var LunarDayNames = []string{"初一", "初二", "初三", "初四", "初五", "
 
 // LunarDay 农历日
 type LunarDay struct {
-	DayUnit
+	AbstractDay
 }
 
 func (LunarDay) Validate(year int, month int, day int) error {
@@ -32,15 +32,13 @@ func (LunarDay) FromYmd(year int, month int, day int) (*LunarDay, error) {
 		return nil, err
 	}
 	return &LunarDay{
-		DayUnit{
-			MonthUnit{
-				YearUnit{
-					year: year,
-				},
-				month,
+		AbstractDay: AbstractDay{DayUnit: DayUnit{
+			MonthUnit: MonthUnit{
+				YearUnit: YearUnit{year: year},
+				month:    month,
 			},
-			day,
-		},
+			day: day,
+		}},
 	}, nil
 }
 
@@ -109,11 +107,7 @@ func (o LunarDay) GetNineStar() NineStar {
 
 // GetJupiterDirection 太岁方位
 func (o LunarDay) GetJupiterDirection() Direction {
-	index := o.GetSixtyCycle().GetIndex()
-	if index%12 < 6 {
-		return Element{}.FromIndex(index / 12).GetDirection()
-	}
-	return o.GetLunarMonth().GetLunarYear().GetJupiterDirection()
+	return Direction{}.DayJupiter(o.GetLunarMonth().GetLunarYear().GetJupiterDirection(), o.GetSixtyCycle())
 }
 
 // GetFetusDay 逐日胎神
@@ -125,7 +119,7 @@ func (o LunarDay) GetFetusDay() FetusDay {
 func (o LunarDay) GetPhaseDay() PhaseDay {
 	today := o.GetSolarDay()
 	m := o.GetLunarMonth().Next(1)
-	p := Phase{}.FromIndex(m.GetYear(), m.GetMonthWithLeap(), 0)
+	p := Phase{}.FromIndex(m.GetYear(), m.GetMonthValue(), 0)
 	d := p.GetSolarDay()
 	for d.IsAfter(today) {
 		p = p.Next(-1)
@@ -160,7 +154,7 @@ func (o LunarDay) GetSixtyCycleDay() SixtyCycleDay {
 
 // GetTwentyEightStar 二十八宿
 func (o LunarDay) GetTwentyEightStar() TwentyEightStar {
-	return TwentyEightStar{}.FromIndex([]int{10, 18, 26, 6, 14, 22, 2}[o.GetSolarDay().GetWeek().GetIndex()]).Next(-7 * o.GetSixtyCycle().GetEarthBranch().GetIndex())
+	return TwentyEightStar{}.FromDay(o.GetSixtyCycle(), o.GetSolarDay().GetWeek())
 }
 
 // GetFestival 农历传统节日，如果当天不是农历传统节日，返回nil

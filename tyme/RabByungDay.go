@@ -2,11 +2,9 @@ package tyme
 
 import "fmt"
 
-var RabByungDayNames = []string{"初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十", "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十", "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"}
-
 // RabByungDay 藏历日，仅支持藏历1950年十二月初一（公历1951年1月8日）至藏历2050年十二月三十（公历2051年2月11日）
 type RabByungDay struct {
-	DayUnit
+	AbstractDay
 	// 是否闰日
 	leap bool
 }
@@ -56,16 +54,14 @@ func NewRabByungDay(year int, month int, day int) (*RabByungDay, error) {
 		d = -d
 	}
 	return &RabByungDay{
-		DayUnit{
-			MonthUnit{
-				YearUnit{
-					year: year,
-				},
-				month,
+		AbstractDay: AbstractDay{DayUnit: DayUnit{
+			MonthUnit: MonthUnit{
+				YearUnit: YearUnit{year: year},
+				month:    month,
 			},
-			d,
-		},
-		day < 0,
+			day: d,
+		}},
+		leap: day < 0,
 	}, nil
 }
 
@@ -104,7 +100,11 @@ func (RabByungDay) FromSolarDay(solarDay SolarDay) (*RabByungDay, error) {
 			}
 		}
 	}
-	return NewRabByungDay(m.year, m.GetMonthWithLeap(), day)
+	return NewRabByungDay(m.year, m.GetMonthValue(), day)
+}
+
+func (o RabByungDay) GetWeek() Week {
+	return o.GetSolarDay().GetWeek()
 }
 
 func (o RabByungDay) GetRabByungMonth() RabByungMonth {
@@ -124,7 +124,7 @@ func (o RabByungDay) GetDayWithLeap() int {
 }
 
 func (o RabByungDay) GetName() string {
-	name := RabByungDayNames[o.day-1]
+	name := LunarDayNames[o.day-1]
 	if o.leap {
 		return "闰" + name
 	}

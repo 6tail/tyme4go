@@ -44,14 +44,14 @@ func (o Event) GetValue(index int) int {
 	return o.getCharIndex(index) - 31
 }
 
-func (o Event) GetMonth(year int) []int {
+func (o Event) GetMonth(year int) MonthUnit {
 	y := year
 	m := o.GetValue(2)
 	if m > 12 {
 		m = 1
 		y += 1
 	}
-	return []int{y, m}
+	return MonthUnit{YearUnit: YearUnit{year: y}, month: m}
 }
 
 // GetName 事件名称
@@ -81,10 +81,9 @@ func (o Event) GetStartYear() int {
 
 // FromName 从名称获取事件
 func (Event) FromName(name string) *Event {
-	re := regexp.MustCompile(fmt.Sprintf(EventManagerRegex, name))
-	matches := re.FindStringSubmatch(EventManagerData)
-	if len(matches) > 1 {
-		e, err := NewEvent(name, matches[1])
+	matches := findEventMatches(EventManagerData, name)
+	if len(matches) > 0 {
+		e, err := NewEvent(name, EventManagerData[matches[0][2]:matches[0][3]])
 		if err != nil {
 			return nil
 		}
@@ -110,7 +109,7 @@ func (Event) FromSolarDay(d SolarDay) []Event {
 
 // All 所有事件
 func (Event) All() []Event {
-	re := regexp.MustCompile(fmt.Sprintf(EventManagerRegex, ".[^@]+"))
+	re := regexp.MustCompile(fmt.Sprintf(EventManagerRegex, "[^@]+"))
 	matches := re.FindAllStringSubmatch(EventManagerData, -1)
 	var l []Event
 	for _, m := range matches {
@@ -159,8 +158,8 @@ func (o Event) GetSolarDay(year int) *SolarDay {
 
 func (o Event) getSolarDayBySolarDay(year int) *SolarDay {
 	month := o.GetMonth(year)
-	y := month[0]
-	m := month[1]
+	y := month.GetYear()
+	m := month.GetMonth()
 	d := o.GetValue(3)
 	delay := o.GetValue(4)
 
@@ -171,8 +170,12 @@ func (o Event) getSolarDayBySolarDay(year int) *SolarDay {
 			return nil
 		}
 		if delay < 0 {
-			t, _ := SolarDay{}.FromYmd(y, m, d+delay)
-			return t
+			day := d + delay
+			if day > 0 && day <= lastDay {
+				t, _ := SolarDay{}.FromYmd(y, m, day)
+				return t
+			}
+			return nil
 		}
 		t, _ := SolarDay{}.FromYmd(y, m, lastDay)
 		n := t.Next(delay)
@@ -184,8 +187,8 @@ func (o Event) getSolarDayBySolarDay(year int) *SolarDay {
 
 func (o Event) getSolarDayByLunarDay(year int) *SolarDay {
 	month := o.GetMonth(year)
-	y := month[0]
-	m := month[1]
+	y := month.GetYear()
+	m := month.GetMonth()
 	d := o.GetValue(3)
 	delay := o.GetValue(4)
 
@@ -196,9 +199,13 @@ func (o Event) getSolarDayByLunarDay(year int) *SolarDay {
 			return nil
 		}
 		if delay < 0 {
-			t, _ := LunarDay{}.FromYmd(y, m, d+delay)
-			n := t.GetSolarDay()
-			return &n
+			day := d + delay
+			if day > 0 && day <= lastDay {
+				t, _ := LunarDay{}.FromYmd(y, m, day)
+				n := t.GetSolarDay()
+				return &n
+			}
+			return nil
 		}
 		t, _ := LunarDay{}.FromYmd(y, m, lastDay)
 		n := t.GetSolarDay().Next(delay)

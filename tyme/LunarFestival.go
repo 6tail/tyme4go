@@ -24,15 +24,14 @@ func (LunarFestival) New(index int, event Event, day LunarDay) LunarFestival {
 }
 
 func (LunarFestival) FromIndex(year int, index int) *LunarFestival {
-	if index < 0 || index >= len(LunarFestivalNames) {
+	e := buildEvent(LunarFestivalNames, LunarFestivalData, index)
+	if e == nil {
 		return nil
 	}
-	start := index * 8
-	e, _ := NewEvent(LunarFestivalNames[index], "@"+LunarFestivalData[start:start+8])
 	switch e.GetType() {
 	case LUNAR_DAY:
 		m := e.GetMonth(year)
-		d, _ := LunarDay{}.FromYmd(m[0], m[1], e.GetValue(3))
+		d, _ := LunarDay{}.FromYmd(m.GetYear(), m.GetMonth(), e.GetValue(3))
 		offset := e.GetValue(5)
 		if 0 == offset {
 			f := LunarFestival{}.New(index, *e, *d)
@@ -53,9 +52,11 @@ func (LunarFestival) FromYmd(year int, month int, day int) *LunarFestival {
 	if err != nil {
 		return nil
 	}
-	for i, name := range LunarFestivalNames {
-		start := i * 8
-		e, _ := NewEvent(name, "@"+LunarFestivalData[start:start+8])
+	for i := range LunarFestivalNames {
+		e := buildEvent(LunarFestivalNames, LunarFestivalData, i)
+		if e == nil {
+			continue
+		}
 		switch e.GetType() {
 		case LUNAR_DAY:
 			offset := e.GetValue(5)
@@ -67,7 +68,7 @@ func (LunarFestival) FromYmd(year int, month int, day int) *LunarFestival {
 			} else {
 				m := e.GetMonth(d.year)
 				next := d.Next(-offset)
-				if next.year == m[0] && next.month == m[1] && next.day == e.GetValue(3) {
+				if next.year == m.GetYear() && next.month == m.GetMonth() && next.day == e.GetValue(3) {
 					f := LunarFestival{}.New(i, *e, *d)
 					return &f
 				}

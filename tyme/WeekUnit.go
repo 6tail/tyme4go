@@ -1,10 +1,6 @@
 package tyme
 
-import (
-	"fmt"
-	"strconv"
-)
-
+// WeekUnitNames 周名称
 var WeekUnitNames = []string{"第一周", "第二周", "第三周", "第四周", "第五周", "第六周"}
 
 // WeekUnit 周
@@ -28,11 +24,8 @@ func (o WeekUnit) GetStart() Week {
 }
 
 func (WeekUnit) Validate(_ int, _ int, index int, start int) error {
-	if index < 0 || index > 5 {
-		return fmt.Errorf("illegal week index: " + strconv.Itoa(index))
+	if err := (AbstractCulture{}).ValidateRange(index, 0, 5, "week index"); err != nil {
+		return err
 	}
-	if start < 0 || start > 6 {
-		return fmt.Errorf("illegal week start: " + strconv.Itoa(start))
-	}
-	return nil
+	return AbstractCulture{}.ValidateRange(start, 0, 6, "week start")
 }

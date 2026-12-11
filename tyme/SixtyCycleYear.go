@@ -2,29 +2,20 @@ package tyme
 
 import (
 	"fmt"
-	"math"
-	"strconv"
 )
 
 // SixtyCycleYear 干支年
 type SixtyCycleYear struct {
-	AbstractTyme
-	// 年
-	year int
+	AbstractTraditionalYear
 }
 
 func (SixtyCycleYear) FromYear(year int) (*SixtyCycleYear, error) {
-	if year < -1 || year > 9999 {
-		return nil, fmt.Errorf("illegal sixty cycle year: " + strconv.Itoa(year))
+	if err := (AbstractCulture{}).ValidateRange(year, -1, 9999, "sixty cycle year"); err != nil {
+		return nil, err
 	}
 	return &SixtyCycleYear{
-		year: year,
+		AbstractTraditionalYear: AbstractTraditionalYear{AbstractYear: NewAbstractYear(year)},
 	}, nil
-}
-
-// GetYear 年
-func (o SixtyCycleYear) GetYear() int {
-	return o.year
 }
 
 // GetName 名称
@@ -39,26 +30,6 @@ func (o SixtyCycleYear) String() string {
 func (o SixtyCycleYear) Next(n int) SixtyCycleYear {
 	y, _ := SixtyCycleYear{}.FromYear(o.year + n)
 	return *y
-}
-
-// GetSixtyCycle 干支
-func (o SixtyCycleYear) GetSixtyCycle() SixtyCycle {
-	return SixtyCycle{}.FromIndex(o.year - 4)
-}
-
-// GetTwenty 运
-func (o SixtyCycleYear) GetTwenty() Twenty {
-	return Twenty{}.FromIndex(int(math.Floor(float64(o.year-1864) / 20)))
-}
-
-// GetNineStar 九星
-func (o SixtyCycleYear) GetNineStar() NineStar {
-	return NineStar{}.FromIndex(63 + o.GetTwenty().GetSixty().GetIndex()*3 - o.GetSixtyCycle().GetIndex())
-}
-
-// GetJupiterDirection  太岁方位
-func (o SixtyCycleYear) GetJupiterDirection() Direction {
-	return Direction{}.FromIndex([]int{0, 7, 7, 2, 3, 3, 8, 1, 1, 6, 0, 0}[o.GetSixtyCycle().GetEarthBranch().GetIndex()])
 }
 
 // GetFirstMonth 首月（五虎遁：甲己之年丙作首，乙庚之岁戊为头，丙辛必定寻庚起，丁壬壬位顺行流，若问戊癸何方发，甲寅之上好追求。）

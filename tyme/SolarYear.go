@@ -1,20 +1,12 @@
 package tyme
 
-import (
-	"fmt"
-	"strconv"
-)
-
 // SolarYear 公历年
 type SolarYear struct {
-	YearUnit
+	AbstractYear
 }
 
 func (SolarYear) Validate(year int) error {
-	if year < 1 || year > 9999 {
-		return fmt.Errorf("illegal solar year: " + strconv.Itoa(year))
-	}
-	return nil
+	return AbstractCulture{}.ValidateRange(year, 1, 9999, "solar year")
 }
 
 func (SolarYear) FromYear(year int) (*SolarYear, error) {
@@ -23,9 +15,7 @@ func (SolarYear) FromYear(year int) (*SolarYear, error) {
 		return nil, err
 	}
 	return &SolarYear{
-		YearUnit{
-			year: year,
-		},
+		AbstractYear: NewAbstractYear(year),
 	}, nil
 }
 
@@ -46,10 +36,6 @@ func (o SolarYear) IsLeap() bool {
 		return o.year%4 == 0
 	}
 	return (o.year%4 == 0 && o.year%100 != 0) || (o.year%400 == 0)
-}
-
-func (o SolarYear) GetName() string {
-	return fmt.Sprintf("%d年", o.year)
 }
 
 func (o SolarYear) String() string {

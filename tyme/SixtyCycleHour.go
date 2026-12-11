@@ -34,7 +34,7 @@ func (SixtyCycleHour) FromSolarTime(solarTime SolarTime) SixtyCycleHour {
 
 	term := solarTime.GetTerm()
 	index := term.GetIndex() - 3
-	if index < 0 && term.GetJulianDay().GetSolarTime().IsAfter(SolarTerm{}.FromIndex(solarYear, 3).GetJulianDay().GetSolarTime()) {
+	if index < 0 && term.GetJulianDay().GetSolarTime().IsAfter(springSolarTime) {
 		index += 24
 	}
 	d := lunarDay.GetSixtyCycle()
@@ -103,7 +103,7 @@ func (o SixtyCycleHour) Next(n int) SixtyCycleHour {
 
 // GetTwelveStar 黄道黑道十二神
 func (o SixtyCycleHour) GetTwelveStar() TwelveStar {
-	return TwelveStar{}.FromIndex(o.hour.GetEarthBranch().GetIndex() + (8-o.GetDay().GetEarthBranch().GetIndex()%6)*2)
+	return TwelveStar{}.FromHour(o.GetDay(), o.hour)
 }
 
 // GetNineStar 九星

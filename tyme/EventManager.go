@@ -3,6 +3,7 @@ package tyme
 import (
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 const (
@@ -18,17 +19,43 @@ var EventManagerData = ""
 type EventManager struct {
 }
 
+func findEventMatches(data string, name string) [][]int {
+	re := regexp.MustCompile(fmt.Sprintf(EventManagerRegex, regexp.QuoteMeta(name)))
+	matches := re.FindAllStringSubmatchIndex(data, -1)
+	var l [][]int
+	for _, m := range matches {
+		if m[1] != len(data) && data[m[1]] != '@' {
+			continue
+		}
+		l = append(l, m)
+	}
+	return l
+}
+
+func replaceEventMatches(data string, matches [][]int, repl string) string {
+	var sb strings.Builder
+	pos := 0
+	for _, m := range matches {
+		sb.WriteString(data[pos:m[0]])
+		sb.WriteString(repl)
+		pos = m[1]
+	}
+	sb.WriteString(data[pos:])
+	return sb.String()
+}
+
 // Remove 通过事件名称移除事件
 func (EventManager) Remove(name string) {
-	pattern := regexp.MustCompile(fmt.Sprintf(EventManagerRegex, name))
-	EventManagerData = pattern.ReplaceAllString(EventManagerData, "")
+	matches := findEventMatches(EventManagerData, name)
+	if len(matches) > 0 {
+		EventManagerData = replaceEventMatches(EventManagerData, matches, "")
+	}
 }
 
 func saveOrUpdate(name string, data string) {
-	o := fmt.Sprintf(EventManagerRegex, name)
-	re := regexp.MustCompile(o)
-	if re.MatchString(EventManagerData) {
-		EventManagerData = re.ReplaceAllString(EventManagerData, data)
+	matches := findEventMatches(EventManagerData, name)
+	if len(matches) > 0 {
+		EventManagerData = replaceEventMatches(EventManagerData, matches, data)
 	} else {
 		EventManagerData += data
 	}

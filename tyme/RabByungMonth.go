@@ -13,9 +13,7 @@ var onceRabByungMonth sync.Once
 
 // RabByungMonth 藏历月，仅支持藏历1950年十二月至藏历2050年十二月
 type RabByungMonth struct {
-	MonthUnit
-	// 是否闰月
-	leap bool
+	AbstractLeapMonth
 }
 
 func (RabByungMonth) Validate(year int, month int) error {
@@ -71,15 +69,34 @@ func NewRabByungMonth(year int, month int) (*RabByungMonth, error) {
 	if m < 0 {
 		m = -m
 	}
-	return &RabByungMonth{
-		MonthUnit{
-			YearUnit{
-				year: year,
-			},
-			m,
-		},
-		month < 0,
-	}, nil
+	o := &RabByungMonth{}
+	o.AbstractLeapMonth = NewAbstractLeapMonth(year, month)
+	return o, nil
+}
+
+func (o RabByungMonth) GetWeekCount(start int) int {
+	return (o.IndexOf(o.GetFirstDay().GetWeek().GetIndex()-start, 7) + o.GetDayCount() + 6) / 7
+}
+
+func (o RabByungMonth) GetIndexInYear() int {
+	index := o.month - 1
+	if o.leap {
+		return index + 1
+	}
+	leapMonth := o.GetRabByungYear().GetLeapMonth()
+	if leapMonth > 0 && o.month > leapMonth {
+		index++
+	}
+	return index
+}
+
+func (o RabByungMonth) GetFirstDay() RabByungDay {
+	d, _ := NewRabByungDay(o.year, o.GetMonthValue(), 1)
+	return *d
+}
+
+func (o RabByungMonth) String() string {
+	return o.GetRabByungYear().String() + o.GetName()
 }
 
 func (RabByungMonth) FromYm(year int, month int) (*RabByungMonth, error) {
@@ -89,30 +106,6 @@ func (RabByungMonth) FromYm(year int, month int) (*RabByungMonth, error) {
 func (o RabByungMonth) GetRabByungYear() RabByungYear {
 	y, _ := RabByungYear{}.FromYear(o.year)
 	return *y
-}
-
-func (o RabByungMonth) GetMonthWithLeap() int {
-	if o.leap {
-		return -o.month
-	}
-	return o.month
-}
-
-func (o RabByungMonth) GetIndexInYear() int {
-	index := o.month - 1
-	if o.leap {
-		index += 1
-	} else {
-		leapMonth := o.GetRabByungYear().GetLeapMonth()
-		if leapMonth > 0 && o.month > leapMonth {
-			index += 1
-		}
-	}
-	return index
-}
-
-func (o RabByungMonth) IsLeap() bool {
-	return o.leap
 }
 
 func (o RabByungMonth) GetName() string {
@@ -131,45 +124,45 @@ func (o RabByungMonth) GetAlias() string {
 	return alias
 }
 
-func (o RabByungMonth) String() string {
-	return fmt.Sprintf("%s%s", o.GetRabByungYear().GetName(), o.GetName())
-}
-
 func (o RabByungMonth) Next(n int) (*RabByungMonth, error) {
 	if n == 0 {
-		return NewRabByungMonth(o.year, o.GetMonthWithLeap())
+		return NewRabByungMonth(o.year, o.GetMonthValue())
 	}
-	m := o.GetIndexInYear() + 1 + n
-	y := o.GetRabByungYear()
+	y, err := RabByungYear{}.FromYear(o.year)
+	if err != nil {
+		return nil, err
+	}
+	m := o.month + n
+	if o.leap {
+		m = o.month + 1 + n
+	} else if y.GetLeapMonth() > 0 && o.month > y.GetLeapMonth() {
+		m++
+	}
 	if n > 0 {
-		monthCount := y.GetMonthCount()
-		for m > monthCount {
-			m -= monthCount
-			ny, err := y.Next(1)
+		for m > y.GetMonthCount() {
+			m -= y.GetMonthCount()
+			nextYear, err := RabByungYear{}.FromYear(y.GetYear() + 1)
 			if err != nil {
 				return nil, err
 			}
-			y = *ny
-			monthCount = y.GetMonthCount()
+			y = nextYear
 		}
 	} else {
 		for m <= 0 {
-			ny, err := y.Next(-1)
+			nextYear, err := RabByungYear{}.FromYear(y.GetYear() - 1)
 			if err != nil {
 				return nil, err
 			}
-			y = *ny
+			y = nextYear
 			m += y.GetMonthCount()
 		}
 	}
-
 	leap := false
-	leapMonth := y.GetLeapMonth()
-	if leapMonth > 0 {
-		if m == leapMonth+1 {
+	if y.GetLeapMonth() > 0 {
+		if m == y.GetLeapMonth()+1 {
 			leap = true
 		}
-		if m > leapMonth {
+		if m > y.GetLeapMonth() {
 			m--
 		}
 	}
@@ -179,14 +172,9 @@ func (o RabByungMonth) Next(n int) (*RabByungMonth, error) {
 	return NewRabByungMonth(y.GetYear(), m)
 }
 
-func (o RabByungMonth) GetFirstDay() RabByungDay {
-	d, _ := NewRabByungDay(o.year, o.GetMonthWithLeap(), 1)
-	return *d
-}
-
 func (o RabByungMonth) GetDays() []RabByungDay {
 	var days []RabByungDay
-	m := o.GetMonthWithLeap()
+	m := o.GetMonthValue()
 	missDays := o.GetMissDays()
 	leapDays := o.GetLeapDays()
 	missDayMap := make(map[int]bool)

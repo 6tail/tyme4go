@@ -1,5 +1,7 @@
 package tyme
 
+import "fmt"
+
 // AbstractCulture 传统文化抽象
 type AbstractCulture struct {
 	Culture
@@ -21,6 +23,14 @@ func (o AbstractCulture) FloorDiv(x int, y int) int {
 		r--
 	}
 	return r
+}
+
+// ValidateRange 校验值是否在指定范围内
+func (o AbstractCulture) ValidateRange(value int, min int, max int, field string) error {
+	if value < min || value > max {
+		return fmt.Errorf("illegal %s: %d", field, value)
+	}
+	return nil
 }
 
 func (o AbstractCulture) GetName() string {

@@ -6,7 +6,7 @@ import (
 
 // LunarWeek 农历周
 type LunarWeek struct {
-	WeekUnit
+	AbstractWeek
 }
 
 func (LunarWeek) Validate(year int, month int, index int, start int) error {
@@ -30,16 +30,7 @@ func (LunarWeek) FromYm(year int, month int, index int, start int) (*LunarWeek, 
 		return nil, err
 	}
 	return &LunarWeek{
-		WeekUnit{
-			MonthUnit{
-				YearUnit{
-					year: year,
-				},
-				month,
-			},
-			index,
-			start,
-		},
+		AbstractWeek: NewAbstractWeek(year, month, index, start),
 	}, nil
 }
 
@@ -53,14 +44,14 @@ func (o LunarWeek) GetName() string {
 	return WeekUnitNames[o.index]
 }
 
-func (o LunarWeek) String() string {
-	return fmt.Sprintf("%v%v", o.GetLunarMonth(), o.GetName())
-}
-
 // GetFirstDay 本周第1天
 func (o LunarWeek) GetFirstDay() LunarDay {
 	firstDay, _ := LunarDay{}.FromYmd(o.year, o.month, 1)
 	return firstDay.Next(o.index*7 - o.IndexOf(firstDay.GetWeek().GetIndex()-o.start, 7))
+}
+
+func (o LunarWeek) String() string {
+	return o.GetLunarMonth().String() + o.GetName()
 }
 
 func (o LunarWeek) Next(n int) LunarWeek {
@@ -71,22 +62,22 @@ func (o LunarWeek) Next(n int) LunarWeek {
 		for d >= weekCount {
 			d -= weekCount
 			m = m.Next(1)
-			if m.GetFirstDay().GetWeek().index != o.start {
-				d += 1
+			if m.GetFirstDay().GetWeek().GetIndex() != o.start {
+				d++
 			}
 			weekCount = m.GetWeekCount(o.start)
 		}
 	} else if n < 0 {
 		for d < 0 {
-			if m.GetFirstDay().GetWeek().index != o.start {
-				d -= 1
+			if m.GetFirstDay().GetWeek().GetIndex() != o.start {
+				d--
 			}
 			m = m.Next(-1)
 			d += m.GetWeekCount(o.start)
 		}
 	}
-	t, _ := LunarWeek{}.FromYm(m.GetYear(), m.GetMonthWithLeap(), d, o.start)
-	return *t
+	next, _ := LunarWeek{}.FromYm(m.GetYear(), m.GetMonthValue(), d, o.start)
+	return *next
 }
 
 // GetDays 本周农历日列表

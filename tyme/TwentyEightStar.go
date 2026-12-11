@@ -20,6 +20,10 @@ func (TwentyEightStar) FromName(name string) (*TwentyEightStar, error) {
 	return &TwentyEightStar{*p}, nil
 }
 
+func (TwentyEightStar) FromDay(day SixtyCycle, week Week) TwentyEightStar {
+	return TwentyEightStar{}.FromIndex(10 + 8*week.GetIndex() - 7*day.GetEarthBranch().GetIndex())
+}
+
 func (o TwentyEightStar) Next(n int) TwentyEightStar {
 	return o.FromIndex(o.nextIndex(n))
 }

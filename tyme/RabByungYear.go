@@ -3,25 +3,15 @@ package tyme
 import (
 	"fmt"
 	"strconv"
-	"strings"
 )
 
 // RabByungYear 藏历年(公历1027年为藏历元年，第一饶迥火兔年）
 type RabByungYear struct {
-	AbstractTyme
-	// 饶迥(胜生周)序号，从0开始
-	rabByungIndex int
-	// 五行索引，从0开始
-	elementIndex int
-	// 生肖索引，从0开始
-	zodiacIndex int
+	AbstractTraditionalYear
 }
 
 func (RabByungYear) Validate(year int) error {
-	if year < 1027 || year > 9999 {
-		return fmt.Errorf("illegal rab-byung year: " + strconv.Itoa(year))
-	}
-	return nil
+	return AbstractCulture{}.ValidateRange(year, 1027, 9999, "rab-byung year")
 }
 
 func NewRabByungYear(rabByungIndex int, elementIndex int, zodiacIndex int) (*RabByungYear, error) {
@@ -34,15 +24,17 @@ func NewRabByungYear(rabByungIndex int, elementIndex int, zodiacIndex int) (*Rab
 	if zodiacIndex < 0 || zodiacIndex >= len(ZodiacNames) {
 		return nil, fmt.Errorf("illegal zodiac index: " + strconv.Itoa(zodiacIndex))
 	}
-	return &RabByungYear{rabByungIndex: rabByungIndex, elementIndex: elementIndex, zodiacIndex: zodiacIndex}, nil
+	sixtyCycle := SixtyCycle{}.FromIndex(6*(elementIndex*2+zodiacIndex%2) - 5*zodiacIndex)
+	return RabByungYear{}.FromYear(1024 + rabByungIndex*60 + sixtyCycle.GetIndex())
 }
 
 func (RabByungYear) FromSixtyCycle(rabByungIndex int, sixtyCycle SixtyCycle) (*RabByungYear, error) {
-	return NewRabByungYear(rabByungIndex, sixtyCycle.GetHeavenStem().GetElement().index, sixtyCycle.GetEarthBranch().GetZodiac().index)
+	return RabByungYear{}.FromYear(1024 + rabByungIndex*60 + sixtyCycle.GetIndex())
 }
 
 func (RabByungYear) FromElementZodiac(rabByungIndex int, element RabByungElement, zodiac Zodiac) (*RabByungYear, error) {
-	return NewRabByungYear(rabByungIndex, element.index, zodiac.index)
+	sixtyCycle := SixtyCycle{}.FromIndex(6*(element.GetIndex()*2+zodiac.GetIndex()%2) - 5*zodiac.GetIndex())
+	return RabByungYear{}.FromSixtyCycle(rabByungIndex, sixtyCycle)
 }
 
 func (RabByungYear) FromYear(year int) (*RabByungYear, error) {
@@ -50,45 +42,62 @@ func (RabByungYear) FromYear(year int) (*RabByungYear, error) {
 	if err != nil {
 		return nil, err
 	}
-	return RabByungYear{}.FromSixtyCycle((year-1024)/60, SixtyCycle{}.FromIndex(year-4))
+	y := &RabByungYear{}
+	y.AbstractTraditionalYear = AbstractTraditionalYear{AbstractYear: NewAbstractYear(year)}
+	return y, nil
 }
 
 func (y RabByungYear) GetRabByungIndex() int {
-	return y.rabByungIndex
-}
-
-func (y RabByungYear) GetSixtyCycle() SixtyCycle {
-	return SixtyCycle{}.FromIndex(6*(y.elementIndex*2+y.zodiacIndex%2) - 5*y.zodiacIndex)
+	return (y.year - 1024) / 60
 }
 
 func (y RabByungYear) GetZodiac() Zodiac {
-	return Zodiac{}.FromIndex(y.zodiacIndex)
+	return y.GetSixtyCycle().GetEarthBranch().GetZodiac()
 }
 
 func (y RabByungYear) GetElement() RabByungElement {
-	return RabByungElement{}.FromIndex(y.elementIndex)
+	return RabByungElement{}.FromIndex(y.GetSixtyCycle().GetHeavenStem().GetElement().GetIndex())
 }
 
 func (y RabByungYear) GetName() string {
-	digits := []string{"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"}
-	units := []string{"", "十", "百"}
-	n := y.rabByungIndex + 1
+	n := y.GetRabByungIndex() + 1
+	d := []rune("零一二三四五六七八九")
 	s := ""
-	pos := 0
-	for n > 0 {
-		digit := n % 10
-		if digit > 0 {
-			s = digits[digit] + units[pos] + s
-		} else if s != "" {
-			s = digits[digit] + s
+	if n > 99 {
+		s = string(d[n/100]) + "百"
+	}
+	n %= 100
+	var t string
+	switch {
+	case n == 0:
+		t = s
+	case n < 10:
+		t = s + string(d[n])
+		if s != "" {
+			t = s + "零" + string(d[n])
 		}
-		n /= 10
-		pos++
+	case n < 20:
+		t = s + "十" + string(d[n%10])
+		if s != "" {
+			t = s + "一十" + string(d[n%10])
+		}
+		if n%10 == 0 {
+			t = s + "十"
+			if s != "" {
+				t = s + "一十"
+			}
+		}
+	default:
+		t = s + string(d[n/10]) + "十"
+		if n%10 > 0 {
+			t += string(d[n%10])
+		}
 	}
-	if strings.HasPrefix(s, "一十") {
-		s = s[3:]
-	}
-	return fmt.Sprintf("第%s饶迥%s%s年", s, y.GetElement().GetName(), y.GetZodiac().GetName())
+	return fmt.Sprintf("第%s饶迥%s%s年", t, y.GetElement().GetName(), y.GetZodiac().GetName())
+}
+
+func (y RabByungYear) String() string {
+	return y.GetName()
 }
 
 func (y RabByungYear) Next(n int) (*RabByungYear, error) {
@@ -99,15 +108,18 @@ func (y RabByungYear) Next(n int) (*RabByungYear, error) {
 	return year, nil
 }
 
-func (y RabByungYear) GetYear() int {
-	return 1024 + y.rabByungIndex*60 + y.GetSixtyCycle().GetIndex()
+func (y RabByungYear) GetMonthCount() int {
+	if y.GetLeapMonth() < 1 {
+		return 12
+	}
+	return 13
 }
 
 func (y RabByungYear) GetLeapMonth() int {
 	n := 1
 	m := 4
 	t := 1
-	currentYear := y.GetYear()
+	currentYear := y.year
 	for n < currentYear {
 		i := m + 31 + t
 		n += 2
@@ -134,26 +146,18 @@ func (y RabByungYear) GetFirstMonth() RabByungMonth {
 	return *m
 }
 
-func (y RabByungYear) GetMonthCount() int {
-	if y.GetLeapMonth() < 1 {
-		return 12
-	}
-	return 13
-}
-
 func (y RabByungYear) GetMonths() []RabByungMonth {
-	var months []RabByungMonth
+	var l []RabByungMonth
 	leapMonth := y.GetLeapMonth()
-	year := y.GetYear()
 	for i := 1; i < 13; i++ {
-		m, _ := NewRabByungMonth(year, i)
-		months = append(months, *m)
+		m, _ := NewRabByungMonth(y.year, i)
+		l = append(l, *m)
 		if i == leapMonth {
-			m, _ = NewRabByungMonth(year, -i)
-			months = append(months, *m)
+			leap, _ := NewRabByungMonth(y.year, -i)
+			l = append(l, *leap)
 		}
 	}
-	return months
+	return l
 }
 
 func (y RabByungYear) Equals(target RabByungYear) bool {

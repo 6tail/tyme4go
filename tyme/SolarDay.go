@@ -10,7 +10,7 @@ var SolarDayNames = []string{"1日", "2日", "3日", "4日", "5日", "6日", "7�
 
 // SolarDay 公历日
 type SolarDay struct {
-	DayUnit
+	AbstractDay
 }
 
 func (SolarDay) Validate(year int, month int, day int) error {
@@ -38,15 +38,13 @@ func (SolarDay) FromYmd(year int, month int, day int) (*SolarDay, error) {
 		return nil, err
 	}
 	return &SolarDay{
-		DayUnit{
-			MonthUnit{
-				YearUnit{
-					year: year,
-				},
-				month,
+		AbstractDay: AbstractDay{DayUnit: DayUnit{
+			MonthUnit: MonthUnit{
+				YearUnit: YearUnit{year: year},
+				month:    month,
 			},
-			day,
-		},
+			day: day,
+		}},
 	}, nil
 }
 
@@ -279,7 +277,7 @@ func (o SolarDay) GetLunarDay() LunarDay {
 		m = m.Next(-1)
 		days += m.GetDayCount()
 	}
-	d, _ := LunarDay{}.FromYmd(m.GetYear(), m.GetMonthWithLeap(), days+1)
+	d, _ := LunarDay{}.FromYmd(m.GetYear(), m.GetMonthValue(), days+1)
 	return *d
 }
 
@@ -307,7 +305,7 @@ func (o SolarDay) GetFestival() *SolarFestival {
 // GetPhaseDay 月相第几天
 func (o SolarDay) GetPhaseDay() PhaseDay {
 	month := o.GetLunarDay().GetLunarMonth().Next(1)
-	p := Phase{}.FromIndex(month.GetYear(), month.GetMonthWithLeap(), 0)
+	p := Phase{}.FromIndex(month.GetYear(), month.GetMonthValue(), 0)
 	d := p.GetSolarDay()
 	for d.IsAfter(o) {
 		p = p.Next(-1)

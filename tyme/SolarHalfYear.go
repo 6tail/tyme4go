@@ -2,7 +2,6 @@ package tyme
 
 import (
 	"fmt"
-	"strconv"
 )
 
 var SolarHalfYearNames = []string{"上半年", "下半年"}
@@ -17,8 +16,8 @@ type SolarHalfYear struct {
 }
 
 func (SolarHalfYear) FromIndex(year int, index int) (*SolarHalfYear, error) {
-	if index < 0 || index > 1 {
-		return nil, fmt.Errorf("illegal solar half year index: " + strconv.Itoa(index))
+	if err := (AbstractCulture{}).ValidateRange(index, 0, 1, "solar half year index"); err != nil {
+		return nil, err
 	}
 	y, err := SolarYear{}.FromYear(year)
 	if err != nil {

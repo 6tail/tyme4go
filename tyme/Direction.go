@@ -20,6 +20,22 @@ func (Direction) FromName(name string) (*Direction, error) {
 	return &Direction{*p}, nil
 }
 
+func (Direction) MonthJupiter(month SixtyCycle) Direction {
+	n := []int{7, -1, 1, 3}[month.GetEarthBranch().Next(-2).GetIndex()%4]
+	if n == -1 {
+		return month.GetHeavenStem().GetDirection()
+	}
+	return Direction{}.FromIndex(n)
+}
+
+func (Direction) DayJupiter(yearJupiter Direction, day SixtyCycle) Direction {
+	index := day.GetIndex()
+	if index%12 < 6 {
+		return Element{}.FromIndex(index / 12).GetDirection()
+	}
+	return yearJupiter
+}
+
 func (o Direction) Next(n int) Direction {
 	return o.FromIndex(o.nextIndex(n))
 }

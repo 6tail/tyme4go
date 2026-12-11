@@ -1,28 +1,23 @@
 package tyme
 
 import (
-	"container/list"
 	"fmt"
-	"math"
-	"strconv"
+	"sort"
 	"strings"
 	"sync"
 )
 
 // LunarYearLeap 缓存{闰月:年}
-var LunarYearLeap []*list.List
+var LunarYearLeap [][]int
 var onceLunarYear sync.Once
 
 // LunarYear 农历年
 type LunarYear struct {
-	YearUnit
+	AbstractTraditionalYear
 }
 
 func (LunarYear) Validate(year int) error {
-	if year < -1 || year > 9999 {
-		return fmt.Errorf("illegal lunar year: " + strconv.Itoa(year))
-	}
-	return nil
+	return AbstractCulture{}.ValidateRange(year, -1, 9999, "lunar year")
 }
 
 func (LunarYear) FromYear(year int) (*LunarYear, error) {
@@ -45,7 +40,7 @@ func (LunarYear) FromYear(year int) (*LunarYear, error) {
 		for _, m := range months {
 			n := 0
 			size := len(m) / 2
-			l := list.New()
+			l := make([]int, 0, size)
 			for y := 0; y < size; y++ {
 				z := y * 2
 				t := 0
@@ -56,7 +51,7 @@ func (LunarYear) FromYear(year int) (*LunarYear, error) {
 					c *= 64
 				}
 				n += t
-				l.PushBack(n)
+				l = append(l, n)
 			}
 			LunarYearLeap = append(LunarYearLeap, l)
 		}
@@ -65,11 +60,9 @@ func (LunarYear) FromYear(year int) (*LunarYear, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &LunarYear{
-		YearUnit{
-			year: year,
-		},
-	}, nil
+	y := &LunarYear{}
+	y.AbstractTraditionalYear = AbstractTraditionalYear{AbstractYear: NewAbstractYear(year)}
+	return y, nil
 }
 
 // GetDayCount 天数
@@ -79,14 +72,6 @@ func (o LunarYear) GetDayCount() int {
 		n += m.GetDayCount()
 	}
 	return n
-}
-
-// GetMonthCount 月数
-func (o LunarYear) GetMonthCount() int {
-	if o.GetLeapMonth() < 1 {
-		return 12
-	}
-	return 13
 }
 
 // GetName 名称(依据国家标准《农历的编算和颁行》GB/T 33661-2017，农历年有2种命名方法：干支纪年法和生肖纪年法，这里默认采用干支纪年法)
@@ -103,41 +88,24 @@ func (o LunarYear) Next(n int) LunarYear {
 	return *y
 }
 
-// GetLeapMonth 闰月数字，1代表闰1月，0代表无闰月
+func (o LunarYear) GetMonthCount() int {
+	if o.GetLeapMonth() < 1 {
+		return 12
+	}
+	return 13
+}
+
 func (o LunarYear) GetLeapMonth() int {
 	if o.year == -1 {
 		return 11
 	}
-	size := len(LunarYearLeap)
-	for i := 0; i < size; i++ {
-		value := LunarYearLeap[i]
-		for e := value.Front(); e != nil; e = e.Next() {
-			if e.Value == o.year {
-				return i + 1
-			}
+	for i, years := range LunarYearLeap {
+		index := sort.SearchInts(years, o.year)
+		if index < len(years) && years[index] == o.year {
+			return i + 1
 		}
 	}
 	return 0
-}
-
-// GetSixtyCycle 干支
-func (o LunarYear) GetSixtyCycle() SixtyCycle {
-	return SixtyCycle{}.FromIndex(o.year - 4)
-}
-
-// GetTwenty 运
-func (o LunarYear) GetTwenty() Twenty {
-	return Twenty{}.FromIndex(int(math.Floor(float64(o.year-1864) / 20)))
-}
-
-// GetNineStar 九星
-func (o LunarYear) GetNineStar() NineStar {
-	return NineStar{}.FromIndex(63 + o.GetTwenty().GetSixty().GetIndex()*3 - o.GetSixtyCycle().GetIndex())
-}
-
-// GetJupiterDirection 太岁方位
-func (o LunarYear) GetJupiterDirection() Direction {
-	return Direction{}.FromIndex([]int{0, 7, 7, 2, 3, 3, 8, 1, 1, 6, 0, 0}[o.GetSixtyCycle().GetEarthBranch().GetIndex()])
 }
 
 // GetFirstMonth 首月（农历月，即一月，俗称正月）
@@ -149,14 +117,13 @@ func (o LunarYear) GetFirstMonth() LunarMonth {
 // GetMonths 月份列表，一般有12个月，当年有闰月时，有13个月。
 func (o LunarYear) GetMonths() []LunarMonth {
 	var l []LunarMonth
-	y := o.GetYear()
 	leapMonth := o.GetLeapMonth()
 	for i := 1; i < 13; i++ {
-		m, _ := LunarMonth{}.FromYm(y, i)
+		m, _ := LunarMonth{}.FromYm(o.year, i)
 		l = append(l, *m)
 		if i == leapMonth {
-			m, _ = LunarMonth{}.FromYm(y, -i)
-			l = append(l, *m)
+			leap, _ := LunarMonth{}.FromYm(o.year, -i)
+			l = append(l, *leap)
 		}
 	}
 	return l

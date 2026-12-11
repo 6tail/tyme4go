@@ -4,15 +4,17 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"sync"
 )
 
 var LunarMonthNames = []string{"正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"}
 
+var lunarMonthNewMoonCache = make(map[int]*[13]float64)
+var lunarMonthNewMoonCacheMu sync.Mutex
+
 // LunarMonth 农历月
 type LunarMonth struct {
-	MonthUnit
-	// 是否闰月
-	leap bool
+	AbstractLeapMonth
 }
 
 func (LunarMonth) Validate(year int, month int) error {
@@ -37,20 +39,32 @@ func (LunarMonth) FromYm(year int, month int) (*LunarMonth, error) {
 		return nil, err
 	}
 	m := month
-	leap := false
 	if m < 0 {
-		leap = true
 		m = -m
 	}
-	return &LunarMonth{
-		MonthUnit{
-			YearUnit{
-				year: year,
-			},
-			m,
-		},
-		leap,
-	}, nil
+	o := &LunarMonth{}
+	o.AbstractLeapMonth = NewAbstractLeapMonth(year, month)
+	return o, nil
+}
+
+func (o LunarMonth) GetWeekCount(start int) int {
+	return (o.IndexOf(o.GetFirstDay().GetWeek().GetIndex()-start, 7) + o.GetDayCount() + 6) / 7
+}
+
+func (o LunarMonth) GetIndexInYear() int {
+	index := o.month - 1
+	if o.leap {
+		return index + 1
+	}
+	leapMonth := o.GetLunarYear().GetLeapMonth()
+	if leapMonth > 0 && o.month > leapMonth {
+		index++
+	}
+	return index
+}
+
+func (o LunarMonth) String() string {
+	return o.GetLunarYear().String() + o.GetName()
 }
 
 // GetLunarYear 农历年
@@ -59,25 +73,26 @@ func (o LunarMonth) GetLunarYear() LunarYear {
 	return *y
 }
 
-// GetMonthWithLeap 月，当月为闰月时，返回负数
-func (o LunarMonth) GetMonthWithLeap() int {
-	if o.leap {
-		return -o.month
-	}
-	return o.month
-}
-
 func (o LunarMonth) getNewMoon() float64 {
-	// 冬至
+	lunarMonthNewMoonCacheMu.Lock()
+	defer lunarMonthNewMoonCacheMu.Unlock()
+	m := o.GetIndexInYear()
+	months, ok := lunarMonthNewMoonCache[o.year]
+	if !ok {
+		months = &[13]float64{}
+		for i := range months {
+			months[i] = math.NaN()
+		}
+		lunarMonthNewMoonCache[o.year] = months
+	}
+	if v := months[m]; !math.IsNaN(v) {
+		return v
+	}
 	dongZhiJd := SolarTerm{}.FromIndex(o.year, 0).GetCursoryJulianDay()
-
-	// 冬至前的初一，今年首朔的日月黄经差
 	w := CalcShuo(dongZhiJd)
 	if w > dongZhiJd {
 		w -= 29.53
 	}
-
-	// 正常情况正月初一为第3个朔日，但有些特殊的
 	offset := 2
 	if o.year > 8 && o.year < 24 {
 		offset = 1
@@ -87,29 +102,15 @@ func (o LunarMonth) getNewMoon() float64 {
 			offset = 3
 		}
 	}
-
-	// 本月初一
-	return w + 29.5306*float64(offset+o.GetIndexInYear())
+	v := w + 29.5306*float64(offset+m)
+	months[m] = v
+	return v
 }
 
 // GetDayCount 天数(大月30天，小月29天)
 func (o LunarMonth) GetDayCount() int {
 	w := o.getNewMoon()
 	return int(CalcShuo(w+29.5306) - CalcShuo(w))
-}
-
-// GetIndexInYear 位于当年的索引(0-12)
-func (o LunarMonth) GetIndexInYear() int {
-	index := o.month - 1
-	if o.leap {
-		index += 1
-	} else {
-		leapMonth := o.GetLunarYear().GetLeapMonth()
-		if leapMonth > 0 && o.month > leapMonth {
-			index += 1
-		}
-	}
-	return index
 }
 
 // GetSeason 农历季节
@@ -122,16 +123,6 @@ func (o LunarMonth) GetFirstJulianDay() JulianDay {
 	return JulianDay{}.FromJulianDay(J2000 + CalcShuo(o.getNewMoon()))
 }
 
-// IsLeap 是否闰月
-func (o LunarMonth) IsLeap() bool {
-	return o.leap
-}
-
-// GetWeekCount 周数
-func (o LunarMonth) GetWeekCount(start int) int {
-	return int(math.Ceil(float64(o.IndexOf(o.GetFirstJulianDay().GetWeek().GetIndex()-start, 7)+o.GetDayCount()) / 7))
-}
-
 func (o LunarMonth) GetName() string {
 	s := LunarMonthNames[o.month-1]
 	if o.leap {
@@ -140,37 +131,43 @@ func (o LunarMonth) GetName() string {
 	return s
 }
 
-func (o LunarMonth) String() string {
-	return fmt.Sprintf("%v%v", o.GetLunarYear(), o.GetName())
-}
-
 func (o LunarMonth) Next(n int) LunarMonth {
 	if n == 0 {
-		month, _ := LunarMonth{}.FromYm(o.GetYear(), o.GetMonthWithLeap())
-		return *month
+		m, _ := LunarMonth{}.FromYm(o.year, o.GetMonthValue())
+		return *m
 	}
-	m := o.GetIndexInYear() + 1 + n
 	y := o.GetLunarYear()
+	m := o.month + n
+	if o.leap {
+		m = o.month + 1 + n
+	} else if y.GetLeapMonth() > 0 && o.month > y.GetLeapMonth() {
+		m++
+	}
 	if n > 0 {
-		monthCount := y.GetMonthCount()
-		for m > monthCount {
-			m -= monthCount
-			y = y.Next(1)
-			monthCount = y.GetMonthCount()
+		for m > y.GetMonthCount() {
+			m -= y.GetMonthCount()
+			nextYear, err := LunarYear{}.FromYear(y.GetYear() + 1)
+			if err != nil {
+				break
+			}
+			y = *nextYear
 		}
 	} else {
 		for m <= 0 {
-			y = y.Next(-1)
+			nextYear, err := LunarYear{}.FromYear(y.GetYear() - 1)
+			if err != nil {
+				break
+			}
+			y = *nextYear
 			m += y.GetMonthCount()
 		}
 	}
 	leap := false
-	leapMonth := y.GetLeapMonth()
-	if leapMonth > 0 {
-		if m == leapMonth+1 {
+	if y.GetLeapMonth() > 0 {
+		if m == y.GetLeapMonth()+1 {
 			leap = true
 		}
-		if m > leapMonth {
+		if m > y.GetLeapMonth() {
 			m--
 		}
 	}
@@ -185,7 +182,7 @@ func (o LunarMonth) Next(n int) LunarMonth {
 func (o LunarMonth) GetDays() []LunarDay {
 	var l []LunarDay
 	size := o.GetDayCount()
-	m := o.GetMonthWithLeap()
+	m := o.GetMonthValue()
 	for i := 0; i < size; i++ {
 		d, _ := LunarDay{}.FromYmd(o.year, m, i+1)
 		l = append(l, *d)
@@ -195,7 +192,7 @@ func (o LunarMonth) GetDays() []LunarDay {
 
 // GetFirstDay 初一
 func (o LunarMonth) GetFirstDay() LunarDay {
-	d, _ := LunarDay{}.FromYmd(o.year, o.GetMonthWithLeap(), 1)
+	d, _ := LunarDay{}.FromYmd(o.year, o.GetMonthValue(), 1)
 	return *d
 }
 
@@ -203,7 +200,7 @@ func (o LunarMonth) GetFirstDay() LunarDay {
 func (o LunarMonth) GetWeeks(start int) []LunarWeek {
 	var l []LunarWeek
 	size := o.GetWeekCount(start)
-	m := o.GetMonthWithLeap()
+	m := o.GetMonthValue()
 	for i := 0; i < size; i++ {
 		w, _ := LunarWeek{}.FromYm(o.year, m, i, start)
 		l = append(l, *w)
@@ -227,12 +224,7 @@ func (o LunarMonth) GetNineStar() NineStar {
 
 // GetJupiterDirection 太岁方位
 func (o LunarMonth) GetJupiterDirection() Direction {
-	sixtyCycle := o.GetSixtyCycle()
-	n := []int{7, -1, 1, 3}[sixtyCycle.GetEarthBranch().Next(-2).GetIndex()%4]
-	if n != -1 {
-		return Direction{}.FromIndex(n)
-	}
-	return sixtyCycle.GetHeavenStem().GetDirection()
+	return Direction{}.MonthJupiter(o.GetSixtyCycle())
 }
 
 // GetFetus 逐月胎神

@@ -111,7 +111,7 @@ func (o LunarHour) GetSixtyCycle() SixtyCycle {
 
 // GetTwelveStar 黄道黑道十二神
 func (o LunarHour) GetTwelveStar() TwelveStar {
-	return TwelveStar{}.FromIndex(o.GetSixtyCycle().GetEarthBranch().GetIndex() + (8-o.GetSixtyCycleHour().GetDay().GetEarthBranch().GetIndex()%6)*2)
+	return TwelveStar{}.FromHour(o.GetSixtyCycleHour().GetDay(), o.GetSixtyCycle())
 }
 
 // GetNineStar 九星

@@ -107,40 +107,27 @@ func (o LegalHoliday) Next(n int) *LegalHoliday {
 	}
 	index += n
 	y := year
-	if n > 0 {
-		for index >= size {
-			index -= size
-			y += 1
-			data = data[:0]
-			re, err := regexp.Compile(fmt.Sprintf(reg, y))
-			if err != nil {
-				return nil
-			}
-			arr := re.FindAllString(LegalHolidayData, -1)
-			for _, v := range arr {
-				data = append(data, v)
-			}
-			size = len(data)
-			if size < 1 {
-				return nil
-			}
+	load := func(year int) bool {
+		data = data[:0]
+		re, err := regexp.Compile(fmt.Sprintf(reg, year))
+		if err != nil {
+			return false
 		}
-	} else {
-		for index < 0 {
-			y -= 1
-			data = data[:0]
-			re, err := regexp.Compile(fmt.Sprintf(reg, y))
-			if err != nil {
-				return nil
-			}
-			arr := re.FindAllString(LegalHolidayData, -1)
-			for _, v := range arr {
-				data = append(data, v)
-			}
-			size = len(data)
-			if size < 1 {
-				return nil
-			}
+		data = re.FindAllString(LegalHolidayData, -1)
+		size = len(data)
+		return size > 0
+	}
+	for index >= size || index < 0 {
+		if index >= size {
+			index -= size
+			y++
+		} else {
+			y--
+		}
+		if !load(y) {
+			return nil
+		}
+		if index < 0 {
 			index += size
 		}
 	}

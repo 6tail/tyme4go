@@ -6,7 +6,7 @@ import (
 
 // SolarWeek 公历周
 type SolarWeek struct {
-	WeekUnit
+	AbstractWeek
 }
 
 func (SolarWeek) Validate(year int, month int, index int, start int) error {
@@ -30,16 +30,7 @@ func (SolarWeek) FromYm(year int, month int, index int, start int) (*SolarWeek, 
 		return nil, err
 	}
 	return &SolarWeek{
-		WeekUnit{
-			MonthUnit{
-				YearUnit{
-					year: year,
-				},
-				month,
-			},
-			index,
-			start,
-		},
+		AbstractWeek: NewAbstractWeek(year, month, index, start),
 	}, nil
 }
 
@@ -66,14 +57,14 @@ func (o SolarWeek) GetName() string {
 	return WeekUnitNames[o.index]
 }
 
-func (o SolarWeek) String() string {
-	return fmt.Sprintf("%v%v", o.GetSolarMonth(), o.GetName())
-}
-
 // GetFirstDay 本周第1天
 func (o SolarWeek) GetFirstDay() SolarDay {
 	firstDay, _ := SolarDay{}.FromYmd(o.year, o.month, 1)
 	return firstDay.Next(o.index*7 - o.IndexOf(firstDay.GetWeek().GetIndex()-o.start, 7))
+}
+
+func (o SolarWeek) String() string {
+	return o.GetSolarMonth().String() + o.GetName()
 }
 
 func (o SolarWeek) Next(n int) SolarWeek {
@@ -84,22 +75,22 @@ func (o SolarWeek) Next(n int) SolarWeek {
 		for d >= weekCount {
 			d -= weekCount
 			m = m.Next(1)
-			if m.GetFirstDay().GetWeek().index != o.start {
-				d += 1
+			if m.GetFirstDay().GetWeek().GetIndex() != o.start {
+				d++
 			}
 			weekCount = m.GetWeekCount(o.start)
 		}
 	} else if n < 0 {
 		for d < 0 {
-			if m.GetFirstDay().GetWeek().index != o.start {
-				d -= 1
+			if m.GetFirstDay().GetWeek().GetIndex() != o.start {
+				d--
 			}
 			m = m.Next(-1)
 			d += m.GetWeekCount(o.start)
 		}
 	}
-	w, _ := SolarWeek{}.FromYm(m.GetYear(), m.GetMonth(), d, o.start)
-	return *w
+	next, _ := SolarWeek{}.FromYm(m.GetYear(), m.GetMonthValue(), d, o.start)
+	return *next
 }
 
 // GetDays 本周公历日列表

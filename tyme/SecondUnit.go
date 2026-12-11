@@ -1,10 +1,5 @@
 package tyme
 
-import (
-	"fmt"
-	"strconv"
-)
-
 // SecondUnit 秒
 type SecondUnit struct {
 	DayUnit
@@ -33,16 +28,13 @@ func (o SecondUnit) GetSecond() int {
 }
 
 func (SecondUnit) Validate(_ int, _ int, _ int, hour int, minute int, second int) error {
-	if hour < 0 || hour > 23 {
-		return fmt.Errorf("illegal hour: " + strconv.Itoa(hour))
+	if err := (AbstractCulture{}).ValidateRange(hour, 0, 23, "hour"); err != nil {
+		return err
 	}
-	if minute < 0 || minute > 59 {
-		return fmt.Errorf("illegal minute: " + strconv.Itoa(minute))
+	if err := (AbstractCulture{}).ValidateRange(minute, 0, 59, "minute"); err != nil {
+		return err
 	}
-	if second < 0 || second > 59 {
-		return fmt.Errorf("illegal second: " + strconv.Itoa(second))
-	}
-	return nil
+	return AbstractCulture{}.ValidateRange(second, 0, 59, "second")
 }
 
 // GetSecondsInDay 当天秒数

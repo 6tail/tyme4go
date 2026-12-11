@@ -8,7 +8,7 @@ var HijriDayNames = []string{"1日", "2日", "3日", "4日", "5日", "6日", "7�
 
 // HijriDay 回历日
 type HijriDay struct {
-	DayUnit
+	AbstractDay
 }
 
 func (HijriDay) Validate(year int, month int, day int) error {
@@ -28,16 +28,18 @@ func (HijriDay) FromYmd(year int, month int, day int) (*HijriDay, error) {
 		return nil, err
 	}
 	return &HijriDay{
-		DayUnit{
-			MonthUnit{
-				YearUnit{
-					year: year,
-				},
-				month,
+		AbstractDay: AbstractDay{DayUnit: DayUnit{
+			MonthUnit: MonthUnit{
+				YearUnit: YearUnit{year: year},
+				month:    month,
 			},
-			day,
-		},
+			day: day,
+		}},
 	}, nil
+}
+
+func (o HijriDay) GetWeek() Week {
+	return o.GetJulianDay().GetWeek()
 }
 
 // GetHijriMonth 回历月
