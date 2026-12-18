@@ -101,8 +101,16 @@ func (o SolarTime) GetSixtyCycleHour() SixtyCycleHour {
 // GetTerm 节气
 func (o SolarTime) GetTerm() SolarTerm {
 	term := o.GetSolarDay().GetTerm()
-	if o.IsBefore(term.GetJulianDay().GetSolarTime()) {
-		term = term.Next(-1)
+	precise := term.GetJulianDay()
+	if o.IsBefore(precise.GetSolarTime()) {
+		return term.Next(-1)
+	}
+	current := o.GetJulianDay().GetDay()
+	if current >= precise.GetDay()+14 {
+		next := term.Next(1)
+		if current >= next.GetJulianDay().GetDay() {
+			return next
+		}
 	}
 	return term
 }
